@@ -1,11 +1,27 @@
+"""Stage 2 (LSTM model training): train one fault detector for each of the 18 relays.
+
+For each relay, take 5000 random windows for training and 500 for testing from
+the clean dataset, train for one epoch, and save the weights to
+``models/automation/R{n}_currents.pth``.
+
+Note: the script creates the model and the optimizer one time, before the loop.
+Thus, the training of relay n starts from the weights of relay n - 1.
+This is the behavior that produced the results of the article.
+
+Usage:
+    python training_automation.py --dataset-dir D:/PaperLSTM/database/DB1_nueva_full/DB1_clean
+"""
+
+import argparse
+
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, random_split
 
-# Métricas
+# Metrics
 from torchmetrics.functional.classification import binary_stat_scores
 
-# Visualizar datos
+# Data visualization
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -14,7 +30,7 @@ import plotly.express as px
 # Progress bar
 from tqdm import tqdm
 
-# Acceder al sistema operativo
+# Operating system access
 import os
 import glob
 import shutil
@@ -50,9 +66,17 @@ my_lr_scheduler = torch.optim.lr_scheduler.ExponentialLR(
 )
 
 
-dataset_dir = "D:\PaperLSTM\database\DB1_nueva_full\DB1_clean"
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument(
+    "--dataset-dir",
+    default=os.environ.get(
+        "MSC_TESIS_DATASET_DIR", r"D:\PaperLSTM\database\DB1_nueva_full\DB1_clean"
+    ),
+    help="Folder with the clean events (default: $MSC_TESIS_DATASET_DIR).",
+)
+dataset_dir = parser.parse_args().dataset_dir
 
-# get dataset split params
+# Number of windows for training and testing
 windows_train = 5000
 windows_test = 500
 
@@ -76,7 +100,7 @@ for i in tqdm(range(18)):
     )
     test_dataloader = DataLoader(test_dataset, batch_size=test_batch_size, shuffle=True)
 
-    # Entrenamiento
+    # Training
     epochs = 1
     for epoch in range(epochs):
         print(f"Epoch {epoch+1}\n--------------------------------")

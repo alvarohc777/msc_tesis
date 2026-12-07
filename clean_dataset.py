@@ -1,3 +1,16 @@
+"""Stage 1 (database generation): clean the simulated events.
+
+Read each simulated event (CSV exported from EMTP-ATP) in DATASET_DIR, keep the
+relay currents and the time, downsample by 8, remove the first 2 cycles, and
+write the clean event next to the original file (``clean_file`` from the
+``utils-tesis`` package).
+
+Usage:
+    python clean_dataset.py --dataset-dir D:/PaperLSTM/database/DB1_nueva_full/DB1
+"""
+
+import argparse
+
 from utils_tesis.dataset_creator import clean_file
 from utils.relay_list import signals
 from tqdm import tqdm
@@ -26,12 +39,19 @@ def safe_repeated_clean(file_path):
         print(f"Error processing {file_path}: {e}")
 
 
-# instalar tqdm, pyarrow y actualizar utils-tesis a versión más reciente
+# Requires tqdm, pyarrow and the latest version of utils-tesis.
 if __name__ == "__main__":
     cores = os.cpu_count() - 1
 
-    dataset_dir = "D:/PaperLSTM/database/DB1_nueva_full/DB1"
-    # dataset_dir = "D:/PaperLSTM/database/DB1_nueva"
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--dataset-dir",
+        default=os.environ.get(
+            "MSC_TESIS_RAW_DATASET_DIR", "D:/PaperLSTM/database/DB1_nueva_full/DB1"
+        ),
+        help="Folder with the simulated events (default: $MSC_TESIS_RAW_DATASET_DIR).",
+    )
+    dataset_dir = parser.parse_args().dataset_dir
     file_set = set()
     for dir_, _, files in os.walk(dataset_dir):
         for file_name in files:

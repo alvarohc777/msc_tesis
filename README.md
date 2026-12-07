@@ -1,1 +1,221 @@
-# Repository with code of Fault Detector on microgrids based on LSTM models.
+# LSTM fault detector for smart city distribution networks
+
+This repository has the code, trained models and results of the article:
+
+> A. Herrada, C. Orozco-Henao, J. D. Pulgarín Rivera, J. Mora-Flórez and J. Marín-Quintero,
+> "Fault Detection System for Smart City Distribution Networks: A Long Short-Term Memory-Based Approach",
+> *Energies*, vol. 18, no. 13, 3453, 2025. [doi:10.3390/en18133453](https://doi.org/10.3390/en18133453)
+
+The detector uses only the local instantaneous phase currents of one relay (IED). It needs no voltages, no synchronization and no communication.
+One LSTM model for each relay reads windows of one cycle (64 samples at 3840 Hz) and gives the probability of a fault.
+The test system is a modified IEEE 34-node feeder (24.9 kV) with a microgrid and 5 DERs, simulated in EMTP-ATP.
+
+## Contents
+
+- [Results](#results)
+- [How the code follows the article](#how-the-code-follows-the-article)
+- [Repository structure](#repository-structure)
+- [Install](#install)
+- [Reproduce the results](#reproduce-the-results)
+- [Dataset](#dataset)
+- [Parameters](#parameters)
+- [Known limitations](#known-limitations)
+- [Versions](#versions)
+- [Related repositories](#related-repositories)
+- [Cite](#cite)
+
+## Results
+
+The article reports 10 relays. The code trains and validates 18 relays (R1 to R18). The article uses 10 of them, with new numbers.
+The validation uses 3000 simulated events (1452 fault events and 1548 no-fault events). The evaluation is at the event level.
+
+| Relay in the article | Relay in this repository | TP | FN | FP | TN | Accuracy | Dependability (TPR) | Safety (TNR) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| R1 | R1 | 1452 | 0 | 0 | 1548 | 100.0 % | 100.0 % | 100.0 % |
+| R2 | R2 | 1442 | 10 | 0 | 1548 | 99.7 % | 99.3 % | 100.0 % |
+| R3 | R3 | 1445 | 7 | 0 | 1548 | 99.8 % | 99.5 % | 100.0 % |
+| R4 | R4 | 1444 | 8 | 0 | 1548 | 99.7 % | 99.4 % | 100.0 % |
+| R5 | R5 | 1448 | 4 | 0 | 1548 | 99.9 % | 99.7 % | 100.0 % |
+| R6 | R6 | 1447 | 5 | 0 | 1548 | 99.8 % | 99.7 % | 100.0 % |
+| R7 | R10 | 1419 | 33 | 0 | 1548 | 98.9 % | 97.7 % | 100.0 % |
+| R8 | R11 | 1425 | 27 | 0 | 1548 | 99.1 % | 98.1 % | 100.0 % |
+| R9 | R12 | 1400 | 52 | 0 | 1548 | 98.3 % | 96.4 % | 100.0 % |
+| R10 | R13 | 1394 | 58 | 0 | 1548 | 98.1 % | 96.0 % | 100.0 % |
+
+The values come from `parquet_data/automation/R{n}_df.parquet` and `utils.data_exploration.test_result`. They are equal to Tables 6 to 10 of the article.
+
+Relays R7, R8, R9 and R14 to R18 of this repository are not in the article. Their models are in `models/automation/`, but their results are not good:
+
+- R7, R8 and R9 give a false trip in all 1548 no-fault events (safety 0 %).
+- R15 to R18 have a dependability of 27 % to 59 %.
+
+## How the code follows the article
+
+The article has three stages (article, Figure 3). The scripts do each stage for all 18 relays.
+
+```mermaid
+---
+title: Four scripts take the simulated events to one confusion matrix for each relay
+---
+flowchart LR
+    A["EMTP-ATP events<br/>CSV"] -->|clean_dataset.py| B["Clean events<br/>one .parquet each"]
+    B -->|training_automation.py| C["18 models<br/>models/automation/*.pth"]
+    B -->|"events in dataset_validation.pkl"| D
+    C -->|validation_automation_paralel.py| D["Prediction per window<br/>R{n}_df.parquet"]
+    D -->|CM_automation.py| E["Confusion matrix per event<br/>CM/R{n}_CM_df.parquet"]
+```
+
+| Article stage | What it does | Code |
+| --- | --- | --- |
+| 1. Database generation | Simulate events, keep the relay currents, cut windows, add labels | EMTP-ATP + [`utils-tesis`](https://github.com/alvarohc777/Tesis), `clean_dataset.py`, `utils/training_functions.py` (`Form1Dataset`) |
+| 2. LSTM model training | LSTM + linear layer + sigmoid, BCE loss, Adam, 1 epoch | `training_automation.py`, `utils/training_functions.py` (`FaultDetector`, `train`) |
+| 3. Validation | Confusion matrix per event, accuracy, dependability, safety, detection time | `validation_automation_paralel.py`, `CM_automation.py`, `utils/data_exploration.py` |
+
+To learn the process step by step for one relay, open `01_training_walkthrough.ipynb`.
+
+## Repository structure
+
+```text
+msc_tesis/
+├── 01_training_walkthrough.ipynb      # Full process for relay R1, with explanations
+├── clean_dataset.py                   # Stage 1: clean the simulated events
+├── training_automation.py             # Stage 2: train the 18 models
+├── validation_automation_paralel.py   # Stage 3: predict each validation window
+├── CM_automation.py                   # Stage 3: confusion matrix for each relay
+├── utils/
+│   ├── training_functions.py          # FaultDetector, Form1Dataset, ExistingDataset, train()
+│   ├── data_exploration.py            # Metrics, confusion matrices, plots, trip_percentage()
+│   └── relay_list.py                  # Names of the 3 phase currents of each relay
+├── datasets/dataset_validation.pkl    # List of the 3000 validation events (same for all relays)
+├── models/automation/R{n}_currents.pth             # Trained weights, relays R1 to R18
+├── parquet_data/automation/R{n}_df.parquet         # Prediction for each validation window
+├── parquet_data/automation/CM/                     # Confusion matrices per relay
+├── images/                            # Figures used in the notebooks
+├── proof_of_concept/                  # First tests on synthetic signals (before the article)
+├── legacy/formulation_1_base.ipynb    # First version of the training notebook
+├── batch_scripts/                     # Windows scripts to make the virtual environment
+├── requirements.txt                   # Direct dependencies
+└── requirements-lock.txt              # Full environment used for the article
+```
+
+## Install
+
+Use Python 3.9. The article used PyTorch 1.13.1, which supports Python 3.9.
+
+On Windows, run `batch_scripts\env_install_3.9.bat`. It creates the virtual environment `env\` in the repository root.
+
+On Linux or WSL:
+
+1. Create the virtual environment: `python3.9 -m venv .venv`
+2. Activate it: `source .venv/bin/activate`
+3. Install the dependencies: `python -m pip install -r requirements.txt`
+
+`requirements.txt` has only the direct dependencies. To get the exact environment of the article, install `requirements-lock.txt` instead. It also has packages that the code does not use (for example TensorFlow).
+
+## Reproduce the results
+
+Run all commands from the repository root. The scripts use paths relative to the root.
+
+> The dataset is not in this repository. See [Dataset](#dataset).
+
+1. Clean the simulated events: `python clean_dataset.py --dataset-dir <folder with the simulated events>`
+2. Train the 18 models: `python training_automation.py --dataset-dir <folder with the clean events>`
+3. Predict each validation window: `python validation_automation_paralel.py --dataset-dir <folder with the clean events>`
+4. Make the confusion matrices: `python CM_automation.py`
+5. Get the event-level metrics of one relay (example for R1):
+
+```python
+import numpy as np
+import pandas as pd
+import utils.data_exploration as de
+
+df = pd.read_parquet("parquet_data/automation/R1_df.parquet")
+tp, fp, tn, fn = de.test_result(df)
+de.print_metrics(de.conf_matrix_metrics(np.array([tp, fp, tn, fn, tp + fn])))
+```
+
+To get the detection probability against the detection time (article, Figures 11 to 15), use `de.trip_percentage(df)`.
+
+Step 2 overwrites the weights in `models/automation/`. Step 3 overwrites the files in `parquet_data/automation/`. The training uses random windows, so a new run does not give exactly the same weights.
+
+You can also set the folders with environment variables: `MSC_TESIS_RAW_DATASET_DIR` (step 1) and `MSC_TESIS_DATASET_DIR` (step 2 and the notebook).
+
+## Dataset
+
+The simulated events are not in this repository because of their size. Each event is a simulation of the modified IEEE 34-node feeder in EMTP-ATP. Python controls ATP and exports the voltages and currents to CSV.
+
+`clean_dataset.py` keeps the time and the 54 relay currents (18 relays × 3 phases), downsamples to 3840 Hz and removes the first 2 cycles. The result is one `.parquet` file for each event, with 126 samples (63 windows of 64 samples).
+
+The folder name gives the label:
+
+| Folder | Label | Events in the validation set |
+| --- | --- | ---: |
+| `F_T_h`, `F_T_m`, `F_T_l` | 1 (fault) | 512, 462, 478 |
+| `L_T_h`, `L_T_m`, `L_T_l` | 0 (no fault: load, DER, topology or capacitor changes) | 548, 501, 499 |
+
+The suffixes `_h`, `_m` and `_l` are the load levels high, mid and low (article, Table 2).
+A fault file name has the fault number, the bus, the fault resistance and the load level, for example `Fault03_B842_RF40.00001_L055.96.parquet`.
+
+## Parameters
+
+| Parameter | Value | Where |
+| --- | --- | --- |
+| Sampling frequency | 3840 Hz (64 samples per 60 Hz cycle) | `clean_dataset.py` (`downsampling=8`) |
+| Window length `N` | 64 samples (one cycle) | `training_automation.py` |
+| Input signals | 3 phase currents of the relay | `utils/relay_list.py` |
+| LSTM hidden size | 20 | `hidden_dim` |
+| Output | 1 (sigmoid, fault probability) | `tagset_size` |
+| Loss | Binary cross entropy | `nn.BCELoss` |
+| Optimizer | Adam, learning rate 0.01 | `torch.optim.Adam` |
+| Learning rate decay | × 0.96 every 5 minibatches | `ExponentialLR`, `train()` |
+| Minibatch size | 64 (train), 16 (test) | `train_batch_size`, `test_batch_size` |
+| Training windows | 5000 random windows | `windows_train` |
+| Test windows | 500 random windows | `windows_test` |
+| Epochs | 1 | `epochs` |
+| Decision threshold | 0.5 (rounded probability) | `utils/data_exploration.py` |
+
+## Known limitations
+
+These points are in the code that produced the article. Version 1.1.0 does not change them, so that the results stay the same.
+
+- `training_automation.py` creates the model and the optimizer one time, before the loop over the relays. Thus, the training of relay n starts from the weights of relay n − 1.
+- The article says 80 % of the data for training and 20 % for testing. The code uses 5000 windows for training and 500 for testing.
+- `datasets/dataset_validation.pkl` has Windows paths (`D:\...` and `F_T_l\...`). On Linux, the validation needs these paths changed.
+- `validation_automation_paralel.py` uses `conf_matrix_total`, which is not defined. The script saves `R{n}_df.parquet` and then stops with an error. `CM_automation.py` makes the confusion matrices from the saved files.
+- Section 7.4 of `01_training_walkthrough.ipynb` uses attributes of an older `Form1Dataset` and does not run.
+- The notebooks in `proof_of_concept/` and `legacy/` import modules that are not in the repository anymore. They are kept as a record.
+
+## Versions
+
+This repository uses semantic versioning (`vMAJOR.MINOR.PATCH`).
+
+| Version | Content |
+| --- | --- |
+| `v1.0.0` | Code, models and results used for the article (January 2025) |
+| `v1.1.0` | Documentation and clean-up. The models and results do not change. |
+
+## Related repositories
+
+- [Tesis](https://github.com/alvarohc777/Tesis): the `utils-tesis` package (signal loading and `dataset_creator.clean_file`). Install it from PyPI: `pip install utils-tesis`.
+- [ATPDraw_installers](https://github.com/alvarohc777/ATPDraw_installers): installers for ATPDraw, used for the EMTP-ATP simulations.
+
+## Cite
+
+If you use this code, cite the article. GitHub shows the citation in "Cite this repository" (from `CITATION.cff`).
+
+```bibtex
+@article{herrada2025lstm,
+  author  = {Herrada, A. and Orozco-Henao, C. and Pulgar{\'\i}n Rivera, J. D. and Mora-Fl{\'o}rez, J. and Mar{\'\i}n-Quintero, J.},
+  title   = {Fault Detection System for Smart City Distribution Networks: A Long Short-Term Memory-Based Approach},
+  journal = {Energies},
+  volume  = {18},
+  number  = {13},
+  pages   = {3453},
+  year    = {2025},
+  doi     = {10.3390/en18133453}
+}
+```
+
+## License
+
+MIT. See `LICENSE`.

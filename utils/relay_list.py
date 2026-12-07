@@ -1,4 +1,8 @@
-# Load Dataset
+"""Names of the three phase currents (A, B, C) of each relay R1 to R18.
+
+The currents of relay n are signals[(n - 1) * 3 : (n - 1) * 3 + 3].
+"""
+
 current_R1A = "I: X0039A-R1A"
 current_R1B = "I: X0039B-R1B"
 current_R1C = "I: X0039C-R1C"

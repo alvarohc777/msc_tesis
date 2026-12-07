@@ -1,0 +1,12 @@
+# Direct dependencies. Python 3.9 (the version used for the article).
+# The full environment of the article is in requirements-lock.txt.
+torch==1.13.1
+torchmetrics==0.11.0
+numpy==1.24.1
+pandas==1.5.3
+pyarrow==18.1.0
+matplotlib==3.6.3
+plotly==5.13.0
+tqdm==4.64.1
+utils-tesis==0.1.4
+ipykernel
