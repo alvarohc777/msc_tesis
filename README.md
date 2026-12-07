@@ -24,6 +24,7 @@ The test system is a modified IEEE 34-node feeder (24.9 kV) with a microgrid and
 - [Versions](#versions)
 - [Related repositories](#related-repositories)
 - [Cite](#cite)
+- [Acknowledgements](#acknowledgements)
 
 ## Results
 
@@ -98,21 +99,21 @@ The scripts do each stage for all 18 relays:
 
 ```mermaid
 ---
-title: Four scripts take the simulated events to one confusion matrix for each relay
+title: Four scripts in automation/ take the simulated events to one confusion matrix for each relay
 ---
 flowchart LR
-    A["EMTP-ATP events<br/>CSV"] -->|clean_dataset.py| B["Clean events<br/>one .parquet each"]
-    B -->|training_automation.py| C["18 models<br/>models/automation/*.pth"]
+    A["EMTP-ATP events<br/>CSV"] -->|01_clean_dataset.py| B["Clean events<br/>one .parquet each"]
+    B -->|02_train_models.py| C["18 models<br/>models/automation/*.pth"]
     B -->|"events in dataset_validation.pkl"| D
-    C -->|validation_automation_paralel.py| D["Prediction per window<br/>R{n}_df.parquet"]
-    D -->|CM_automation.py| E["Confusion matrix per event<br/>CM/R{n}_CM_df.parquet"]
+    C -->|03_validate_models.py| D["Prediction per window<br/>R{n}_df.parquet"]
+    D -->|04_confusion_matrices.py| E["Confusion matrix per event<br/>CM/R{n}_CM_df.parquet"]
 ```
 
 | Article stage | What it does | Code |
 | --- | --- | --- |
-| 1. Database generation | Simulate events, keep the relay currents, cut windows, add labels | EMTP-ATP + [`utils-tesis`](https://github.com/alvarohc777/Tesis), `clean_dataset.py`, `utils/training_functions.py` (`Form1Dataset`) |
-| 2. LSTM model training | LSTM + linear layer + sigmoid, BCE loss, Adam, 1 epoch | `training_automation.py`, `utils/training_functions.py` (`FaultDetector`, `train`) |
-| 3. Validation | Confusion matrix per event, accuracy, dependability, safety, detection time | `validation_automation_paralel.py`, `CM_automation.py`, `utils/data_exploration.py` |
+| 1. Database generation | Simulate events, keep the relay currents, cut windows, add labels | EMTP-ATP + [`utils-tesis`](https://github.com/alvarohc777/Tesis), `automation/01_clean_dataset.py`, `utils/training_functions.py` (`Form1Dataset`) |
+| 2. LSTM model training | LSTM + linear layer + sigmoid, BCE loss, Adam, 1 epoch | `automation/02_train_models.py`, `utils/training_functions.py` (`FaultDetector`, `train`) |
+| 3. Validation | Confusion matrix per event, accuracy, dependability, safety, detection time | `automation/03_validate_models.py`, `automation/04_confusion_matrices.py`, `utils/data_exploration.py` |
 
 To learn the process step by step for one relay, open `01_training_walkthrough.ipynb`.
 
@@ -121,22 +122,20 @@ To learn the process step by step for one relay, open `01_training_walkthrough.i
 ```text
 msc_tesis/
 ├── 01_training_walkthrough.ipynb      # Full process for relay R1, with explanations
-├── clean_dataset.py                   # Stage 1: clean the simulated events
-├── training_automation.py             # Stage 2: train the 18 models
-├── validation_automation_paralel.py   # Stage 3: predict each validation window
-├── CM_automation.py                   # Stage 3: confusion matrix for each relay
-├── utils/
+├── automation/                        # The pipeline of the article, in order
+│   ├── 01_clean_dataset.py            # Stage 1: clean the simulated events
+│   ├── 02_train_models.py             # Stage 2: train the 18 models
+│   ├── 03_validate_models.py          # Stage 3: predict each validation window
+│   └── 04_confusion_matrices.py       # Stage 3: confusion matrix for each relay
+├── utils/                             # Code shared by the scripts and the notebook
 │   ├── training_functions.py          # FaultDetector, Form1Dataset, ExistingDataset, train()
-│   ├── data_exploration.py            # Metrics, confusion matrices, plots, trip_percentage()
+│   ├── data_exploration.py            # Predictions, confusion matrices, metrics, trip_percentage()
 │   └── relay_list.py                  # Names of the 3 phase currents of each relay
 ├── datasets/dataset_validation.pkl    # List of the 3000 validation events (same for all relays)
 ├── models/automation/R{n}_currents.pth             # Trained weights, relays R1 to R18
 ├── parquet_data/automation/R{n}_df.parquet         # Prediction for each validation window
 ├── parquet_data/automation/CM/                     # Confusion matrices per relay
-├── images/                            # Figures used in the notebooks
-│   └── article/                       # Figures 1 to 15 of the article (CC BY 4.0)
-├── proof_of_concept/                  # First tests on synthetic signals (before the article)
-├── legacy/formulation_1_base.ipynb    # First version of the training notebook
+├── images/article/                    # Figures 1 to 15 of the article (CC BY 4.0)
 ├── batch_scripts/                     # Windows scripts to make the virtual environment
 ├── requirements.txt                   # Direct dependencies
 └── requirements-lock.txt              # Full environment used for the article
@@ -158,15 +157,15 @@ On Linux or WSL:
 
 ## Reproduce the results
 
-Run all commands from the repository root. The scripts use paths relative to the root.
+The scripts find the repository root from their own location. You can run them from any folder. The examples below start in the repository root.
 
 > The dataset is not in this repository. See [Dataset](#dataset).
 
-1. Clean the simulated events: `python clean_dataset.py --dataset-dir <folder with the simulated events>`
-2. Train the 18 models: `python training_automation.py --dataset-dir <folder with the clean events>`
-3. Predict each validation window: `python validation_automation_paralel.py --dataset-dir <folder with the clean events>`
-4. Make the confusion matrices: `python CM_automation.py`
-5. Get the event-level metrics of one relay (example for R1):
+1. Clean the simulated events: `python automation/01_clean_dataset.py --dataset-dir <folder with the simulated events>`
+2. Train the 18 models: `python automation/02_train_models.py --dataset-dir <folder with the clean events>`
+3. Predict each validation window: `python automation/03_validate_models.py --dataset-dir <folder with the clean events>`
+4. Make the confusion matrices: `python automation/04_confusion_matrices.py`
+5. Get the event-level metrics of one relay (example for R1, from the repository root):
 
 ```python
 import numpy as np
@@ -188,7 +187,7 @@ You can also set the folders with environment variables: `MSC_TESIS_RAW_DATASET_
 
 The simulated events are not in this repository because of their size. Each event is a simulation of the modified IEEE 34-node feeder in EMTP-ATP. Python controls ATP and exports the voltages and currents to CSV.
 
-`clean_dataset.py` keeps the time and the 54 relay currents (18 relays × 3 phases), downsamples to 3840 Hz and removes the first 2 cycles. The result is one `.parquet` file for each event, with 126 samples (63 windows of 64 samples).
+`automation/01_clean_dataset.py` keeps the time and the 54 relay currents (18 relays × 3 phases), downsamples to 3840 Hz and removes the first 2 cycles. It writes the clean events to the folder `<dataset folder>_clean`, with the same subfolders. The result is one `.parquet` file for each event, with 126 samples (63 windows of 64 samples).
 
 The folder name gives the label:
 
@@ -220,8 +219,8 @@ The training uses the binary cross entropy loss and the Adam optimizer (article,
 
 | Parameter | Value | Where |
 | --- | --- | --- |
-| Sampling frequency | 3840 Hz (64 samples per 60 Hz cycle) | `clean_dataset.py` (`downsampling=8`) |
-| Window length `N` | 64 samples (one cycle) | `training_automation.py` |
+| Sampling frequency | 3840 Hz (64 samples per 60 Hz cycle) | `automation/01_clean_dataset.py` (`downsampling=8`) |
+| Window length `N` | 64 samples (one cycle) | `automation/02_train_models.py` |
 | Input signals | 3 phase currents of the relay | `utils/relay_list.py` |
 | LSTM hidden size | 20 | `hidden_dim` |
 | Output | 1 (sigmoid, fault probability) | `tagset_size` |
@@ -236,14 +235,11 @@ The training uses the binary cross entropy loss and the Adam optimizer (article,
 
 ## Known limitations
 
-These points are in the code that produced the article. Version 1.1.0 does not change them, so that the results stay the same.
+These points are in the code that produced the article. The later versions do not change them, so that the results stay the same.
 
-- `training_automation.py` creates the model and the optimizer one time, before the loop over the relays. Thus, the training of relay n starts from the weights of relay n − 1.
+- `automation/02_train_models.py` creates the model and the optimizer one time, before the loop over the relays. Thus, the training of relay n starts from the weights of relay n − 1.
 - The article says 80 % of the data for training and 20 % for testing. The code uses 5000 windows for training and 500 for testing.
 - `datasets/dataset_validation.pkl` has Windows paths (`D:\...` and `F_T_l\...`). On Linux, the validation needs these paths changed.
-- `validation_automation_paralel.py` uses `conf_matrix_total`, which is not defined. The script saves `R{n}_df.parquet` and then stops with an error. `CM_automation.py` makes the confusion matrices from the saved files.
-- Section 7.4 of `01_training_walkthrough.ipynb` uses attributes of an older `Form1Dataset` and does not run.
-- The notebooks in `proof_of_concept/` and `legacy/` import modules that are not in the repository anymore. They are kept as a record.
 
 ## Versions
 
@@ -254,6 +250,9 @@ This repository uses semantic versioning (`vMAJOR.MINOR.PATCH`).
 | `v1.0.0` | Code, models and results used for the article (January 2025) |
 | `v1.1.0` | Documentation and clean-up. The models and results do not change. |
 | `v1.2.0` | Figures of the article in the README and the walkthrough notebook |
+| `v2.0.0` | Scripts moved to `automation/` with new names. Unused code, notebooks and images removed. Acknowledgements. The models and results do not change. |
+
+The proof of concept notebooks and the first version of the training notebook are in `v1.2.0` and earlier.
 
 ## Related repositories
 
@@ -276,6 +275,15 @@ If you use this code, cite the article. GitHub shows the citation in "Cite this 
   doi     = {10.3390/en18133453}
 }
 ```
+
+## Acknowledgements
+
+This repository is part of the MSc thesis in Electrical Engineering of Álvaro Herrada at Universidad del Norte, Barranquilla, Colombia.
+Thanks to the thesis advisors, in the order of their work on the thesis:
+
+- **César Orozco-Henao**, the first thesis advisor.
+- **Juan Diego Pulgarín Rivera**, the thesis advisor after César Orozco-Henao left the university.
+- **Mauricio Restrepo**, the last thesis advisor, after both left the university.
 
 ## License
 
