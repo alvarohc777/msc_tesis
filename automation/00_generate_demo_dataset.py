@@ -1,10 +1,10 @@
-"""Stage 1 (database generation), demo: simulate a new dataset for relay R1 with SEM.
+"""Stage 1 (database generation), demo: simulate a new dataset for the 10 relays with SEM.
 
 The dataset of the article is not available. This script makes a new dataset
 with SEM (https://github.com/alvarohc777/SEM) and EMTP-ATP, with the same design:
 
-- Model: ``IEEE34_form1_loads.atp`` from SEM (the modified IEEE 34-node feeder of
-  the article, with relay R1 at bus 800).
+- Model: ``IEEE34_top_1_relays.atp`` from SEM (the modified IEEE 34-node feeder
+  of the article, with the relays at the positions of article Figure 5).
 - Fault events (folders ``F_T_l``, ``F_T_m``, ``F_T_h``): 11 fault types at the 38
   three-phase buses, with fault resistances from 0 to 50 ohm in steps of 10 ohm.
   Each load level gets 2 of the 6 resistances. The fault starts after 1 cycle.
@@ -14,19 +14,21 @@ with SEM (https://github.com/alvarohc777/SEM) and EMTP-ATP, with the same design
 
 For each event, the script cleans the CSV file of SEM with ``clean_file``, as
 ``01_clean_dataset.py`` does (downsample by 8 and remove the first 2 cycles). It
-keeps only the time and the R1 currents, and gives the R1 currents the names in
+keeps only the time and the currents of the 10 relays of the article (R1 to R6
+and R10 to R13 in this repository), and gives the currents the names in
 ``utils/relay_list.py`` (the model of SEM has other node names). Thus the
 notebook and the scripts find them. The result is one .parquet file for each
 event in ``OUTPUT_DIR/<folder>/``, with 126 samples.
 
 With ``--sample N``, the script keeps only N random events (half fault, half
-no-fault). The folder ``datasets/demo_r1`` of this repository is the result of:
+no-fault). The folder ``datasets/demo`` of this repository is the result of:
 
-    python automation/00_generate_demo_dataset.py --sem-dir ../SEM --output-dir datasets/demo_r1 --sample 1000
+    python automation/00_generate_demo_dataset.py --sem-dir ../SEM --output-dir datasets/demo --sample 500
 
 Requirements:
-- A clone of SEM that runs ATP with the variable ATP_SOLVER (SEM pull request 2
-  and later). This script ran with SEM commit 1787007.
+- A clone of SEM with ATP_SOLVER support (SEM pull request 9) and the model
+  ``IEEE34_top_1_relays.atp`` (SEM pull request 10). This script ran with the
+  code of SEM commit 1787007 and the model file of SEM commit c7f61e2.
 - ATP (``tpbig.exe``) and the ``STARTUP`` file in the same folder. Set ATP_SOLVER
   to the path of ``tpbig.exe``. On Linux, SEM runs ATP with Wine.
 - The packages of SEM (``batch_files/requirements.txt``) and of this repository.
@@ -45,9 +47,21 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Base model in "SEM/Sistemas de prueba" and the R1 currents in that model.
-BASE_FILE = "IEEE34_form1_loads.atp"
-MODEL_R1 = ["I: X0023A-R1A", "I: X0023B-R1B", "I: X0023C-R1C"]
+# Base model in "SEM/Sistemas de prueba": the latest feeder model of SEM with the
+# relays of the article (IEEE34_top_1.atp + relays R1 to R13).
+BASE_FILE = "IEEE34_top_1_relays.atp"
+
+# The 10 relays of the article (repository numbers: article R7 to R10 are R10 to
+# R13) and the bus node of each relay probe in the SEM model.
+RELAY_BUS_NODES = {
+    1: "X0023", 2: "X0001", 3: "X0001", 4: "X0022", 5: "X0022",
+    6: "X0002", 10: "X0004", 11: "X0004", 12: "X0858", 13: "X0858",
+}
+MODEL_CURRENTS = [
+    f"I: {bus}{phase}-R{relay}{phase}"
+    for relay, bus in RELAY_BUS_NODES.items()
+    for phase in "ABC"
+]
 
 # The 38 three-phase buses of the feeder (the same buses as the article dataset).
 BUSES = [
@@ -146,7 +160,12 @@ def clean_batch(csv_dir: Path, folder: str, output_dir: Path, workers: int) -> i
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from utils.relay_list import signals
 
-    article_r1 = signals[0:3]
+    # Names of the same currents in utils/relay_list.py (3 phases for each relay).
+    article_names = [
+        signals[(relay - 1) * 3 + index]
+        for relay in RELAY_BUS_NODES
+        for index in range(3)
+    ]
 
     with tempfile.TemporaryDirectory() as tmp:
         raw_dir = Path(tmp) / "raw" / folder
@@ -154,7 +173,7 @@ def clean_batch(csv_dir: Path, folder: str, output_dir: Path, workers: int) -> i
         shutil.move(str(csv_dir), str(raw_dir))
         csv_files = sorted(str(path) for path in raw_dir.glob("*.csv"))
         clean = Path(tmp) / "raw_clean" / folder
-        keep = [*MODEL_R1, "time"]
+        keep = [*MODEL_CURRENTS, "time"]
         with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as executor:
             jobs = [
                 executor.submit(
@@ -170,8 +189,8 @@ def clean_batch(csv_dir: Path, folder: str, output_dir: Path, workers: int) -> i
         target.mkdir(parents=True, exist_ok=True)
         for path in sorted(clean.glob("*.parquet")):
             df = pd.read_parquet(path)
-            df = df.rename(columns=dict(zip(MODEL_R1, article_r1)))
-            df[[*article_r1, "time"]].to_parquet(target / path.name)
+            df = df.rename(columns=dict(zip(MODEL_CURRENTS, article_names)))
+            df[[*article_names, "time"]].to_parquet(target / path.name)
         return len(csv_files)
 
 
