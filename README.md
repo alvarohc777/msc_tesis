@@ -278,12 +278,8 @@ If you use this code, cite the article. GitHub shows the citation in "Cite this 
 
 ## Acknowledgements
 
-This repository is part of the MSc thesis in Electrical Engineering of Álvaro Herrada at Universidad del Norte, Barranquilla, Colombia.
-Thanks to the thesis advisors, in the order of their work on the thesis:
-
-- **César Orozco-Henao**, the first thesis advisor.
-- **Juan Diego Pulgarín Rivera**, the thesis advisor after César Orozco-Henao left the university.
-- **Mauricio Restrepo**, the last thesis advisor, after both left the university.
+This repository is part of my MSc thesis in Electrical Engineering at Universidad del Norte, Barranquilla, Colombia (Álvaro Herrada).
+Thanks to **César Orozco-Henao**, **Juan Diego Pulgarín Rivera** and **Mauricio Restrepo** for accompanying me during my thesis.
 
 ## License
 
