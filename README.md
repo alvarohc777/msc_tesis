@@ -289,4 +289,4 @@ Thanks to the thesis advisors, in the order of their work on the thesis:
 
 The code is MIT. See `LICENSE`.
 
-The figures in `images/article/` come from the article above. The article is open access under the [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license, © 2025 the authors, licensee MDPI. The figures are unchanged (cropped from the PDF).
+The figures in `images/article/` come from the article above. The article is open access under the [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license, © 2025 the authors, licensee MDPI. The figures are cropped from the PDF and unchanged, except `fig05_ieee34_network_r1.png`: it adds a red circle on relay R1 for the walkthrough notebook.
