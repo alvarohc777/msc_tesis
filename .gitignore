@@ -10,3 +10,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Model weights are committed on purpose (models/automation/*.pth).
+
+# Outputs of the notebook (models/paper_jan, parquet_data/paper_jan, list of events).
+/models/paper_jan/
+/parquet_data/paper_jan/
+/datasets/dataset.pkl

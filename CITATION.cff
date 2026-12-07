@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this code, please cite the article below."
 title: "LSTM-based fault detector for smart city distribution networks (code)"
 type: software
-version: 2.0.0
+version: 2.1.0
 license: MIT
 repository-code: "https://github.com/alvarohc777/msc_tesis"
 authors:

@@ -18,6 +18,7 @@ The test system is a modified IEEE 34-node feeder (24.9 kV) with a microgrid and
 - [Install](#install)
 - [Reproduce the results](#reproduce-the-results)
 - [Dataset](#dataset)
+- [Demo dataset](#demo-dataset)
 - [Model](#model)
 - [Parameters](#parameters)
 - [Known limitations](#known-limitations)
@@ -115,14 +116,15 @@ flowchart LR
 | 2. LSTM model training | LSTM + linear layer + sigmoid, BCE loss, Adam, 1 epoch | `automation/02_train_models.py`, `utils/training_functions.py` (`FaultDetector`, `train`) |
 | 3. Validation | Confusion matrix per event, accuracy, dependability, safety, detection time | `automation/03_validate_models.py`, `automation/04_confusion_matrices.py`, `utils/data_exploration.py` |
 
-To learn the process step by step for one relay, open `01_training_walkthrough.ipynb`.
+To learn the process step by step for one relay, open `01_training_walkthrough.ipynb`. It runs with the demo dataset (see [Demo dataset](#demo-dataset)).
 
 ## Repository structure
 
 ```text
 msc_tesis/
-├── 01_training_walkthrough.ipynb      # Full process for relay R1, with explanations
+├── 01_training_walkthrough.ipynb      # Full process for one relay (R1), with explanations
 ├── automation/                        # The pipeline of the article, in order
+│   ├── 00_generate_demo_dataset.py    # Stage 1 (demo): simulate new events with SEM
 │   ├── 01_clean_dataset.py            # Stage 1: clean the simulated events
 │   ├── 02_train_models.py             # Stage 2: train the 18 models
 │   ├── 03_validate_models.py          # Stage 3: predict each validation window
@@ -132,6 +134,7 @@ msc_tesis/
 │   ├── data_exploration.py            # Predictions, confusion matrices, metrics, trip_percentage()
 │   └── relay_list.py                  # Names of the 3 phase currents of each relay
 ├── datasets/dataset_validation.pkl    # List of the 3000 validation events (same for all relays)
+├── datasets/demo/                     # Demo dataset: 500 new events, 10 relays of the article
 ├── models/automation/R{n}_currents.pth             # Trained weights, relays R1 to R18
 ├── parquet_data/automation/R{n}_df.parquet         # Prediction for each validation window
 ├── parquet_data/automation/CM/                     # Confusion matrices per relay
@@ -159,7 +162,7 @@ On Linux or WSL:
 
 The scripts find the repository root from their own location. You can run them from any folder. The examples below start in the repository root.
 
-> The dataset is not in this repository. See [Dataset](#dataset).
+> The dataset of the article is not in this repository. See [Dataset](#dataset). To try the notebook, use the [demo dataset](#demo-dataset).
 
 1. Clean the simulated events: `python automation/01_clean_dataset.py --dataset-dir <folder with the simulated events>`
 2. Train the 18 models: `python automation/02_train_models.py --dataset-dir <folder with the clean events>`
@@ -185,7 +188,7 @@ You can also set the folders with environment variables: `MSC_TESIS_RAW_DATASET_
 
 ## Dataset
 
-The simulated events are not in this repository because of their size. Each event is a simulation of the modified IEEE 34-node feeder in EMTP-ATP. Python controls ATP and exports the voltages and currents to CSV.
+The simulated events of the article are not in this repository. Each event is a simulation of the modified IEEE 34-node feeder in EMTP-ATP. Python controls ATP and exports the voltages and currents to CSV.
 
 `automation/01_clean_dataset.py` keeps the time and the 54 relay currents (18 relays × 3 phases), downsamples to 3840 Hz and removes the first 2 cycles. It writes the clean events to the folder `<dataset folder>_clean`, with the same subfolders. The result is one `.parquet` file for each event, with 126 samples (63 windows of 64 samples).
 
@@ -194,10 +197,67 @@ The folder name gives the label:
 | Folder | Label | Events in the validation set |
 | --- | --- | ---: |
 | `F_T_h`, `F_T_m`, `F_T_l` | 1 (fault) | 512, 462, 478 |
-| `L_T_h`, `L_T_m`, `L_T_l` | 0 (no fault: load, DER, topology or capacitor changes) | 548, 501, 499 |
+| `L_T_h`, `L_T_m`, `L_T_l` | 0 (no fault: load changes of up to ±5 %, article Table 5) | 548, 501, 499 |
 
 The suffixes `_h`, `_m` and `_l` are the load levels high, mid and low (article, Table 2).
 A fault file name has the fault number, the bus, the fault resistance and the load level, for example `Fault03_B842_RF40.00001_L055.96.parquet`.
+
+## Demo dataset
+
+`datasets/demo/` has 500 new simulated events (250 fault, 250 no-fault) with the currents of the 10 relays of the article. The notebook uses it by default, so you can run the notebook without the dataset of the article.
+`automation/00_generate_demo_dataset.py` made it with [SEM](https://github.com/alvarohc777/SEM) (the Python tool that runs EMTP-ATP for each event) and the design of the article (Table 5).
+
+```mermaid
+---
+title: SEM simulates new events and the demo dataset feeds the notebook
+---
+flowchart LR
+    A["SEM + EMTP-ATP<br/>IEEE34_top_1_relays.atp"] -->|"CSV per event"| B["00_generate_demo_dataset.py<br/>clean, keep 10 relays"]
+    B -->|"500 .parquet files"| C["datasets/demo/"]
+    C -->|"default dataset"| D["01_training_walkthrough.ipynb"]
+```
+
+| Item | Value |
+| --- | --- |
+| Model | `IEEE34_top_1_relays.atp` from SEM: the modified IEEE 34-node feeder, with the relays at the positions of article Figure 5 |
+| Fault events | 11 fault types at the 38 three-phase buses, fault resistance 0 to 50 Ω in steps of 10 Ω, fault starts after 1 cycle |
+| No-fault events | Load changes of up to 5 %, at random times |
+| Load levels | Low (30–60 %), mid (60–90 %), high (90–120 %). Each level has 2 of the 6 fault resistances. |
+| Signals | The time and the 3 phase currents of the 10 relays of the article (R1 to R6 and R10 to R13 in this repository), 126 samples at 3840 Hz (the same cleaning as `01_clean_dataset.py`) |
+| Full simulation | 5016 events (2508 fault, 2508 no-fault). The repository keeps a random sample of 500. |
+
+Differences from the dataset of the article:
+
+- The SEM model has other node names. The script gives the currents the names in `utils/relay_list.py` (`I: X0039A-R1A`, ...), so the code finds them.
+- Relays R7 to R9 and R14 to R18 of this repository are not in the demo dataset.
+- New random events. The results of the notebook are not the results of the article.
+- The SEM model is from December 2023. Its DERs and load-change events can be different from the model of the article dataset. The check below shows the effect.
+
+Check of the article models: the 10 models of the article (`models/automation/R{n}_currents.pth`) ran on the full simulation (5016 events) without new training. The evaluation is at the event level, as in the article.
+
+| Relay in the article | Relay in this repository | Dependability (TPR) | Safety (TNR) | False trips at low / mid / high load |
+| --- | --- | ---: | ---: | ---: |
+| R1 | R1 | 100.0 % | 99.1 % | 0 / 5 / 17 |
+| R2 | R2 | 99.6 % | 94.1 % | 48 / 31 / 68 |
+| R3 | R3 | 99.8 % | 90.4 % | 107 / 61 / 72 |
+| R4 | R4 | 100.0 % | 28.5 % | 834 / 624 / 335 |
+| R5 | R5 | 99.8 % | 74.0 % | 317 / 146 / 190 |
+| R6 | R6 | 99.8 % | 63.6 % | 587 / 150 / 175 |
+| R7 | R10 | 96.4 % | 93.8 % | 0 / 3 / 153 |
+| R8 | R11 | 95.5 % | 78.7 % | 0 / 28 / 505 |
+| R9 | R12 | 94.4 % | 91.5 % | 0 / 12 / 200 |
+| R10 | R13 | 94.3 % | 90.4 % | 0 / 25 / 216 |
+
+Each load level has 836 no-fault events. The dependability (94.3 % to 100 %) is close to the article (96.0 % to 100 %). The safety is lower than in the article (100 % for all relays), mostly for R4, R5, R6 and R8. Thus, the new events are good to learn and test the code, but they do not reproduce the results of the article. To train a relay on the demo dataset, use the notebook.
+
+To make the dataset again, you need ATP (`tpbig.exe`, with a license) and a clone of SEM with the variable `ATP_SOLVER` (SEM pull request 9) and the model `IEEE34_top_1_relays.atp` (SEM pull request 10). On Linux, SEM runs ATP with Wine (see the SEM README).
+
+```bash
+export ATP_SOLVER="$HOME/atp/tpbig.exe"   # folder with tpbig.exe and STARTUP
+python automation/00_generate_demo_dataset.py --sem-dir ../SEM --output-dir datasets/demo --sample 500
+```
+
+The full simulation takes about 20 minutes on 4 cores. The output folder must be empty or new.
 
 ## Model
 
@@ -251,11 +311,13 @@ This repository uses semantic versioning (`vMAJOR.MINOR.PATCH`).
 | `v1.1.0` | Documentation and clean-up. The models and results do not change. |
 | `v1.2.0` | Figures of the article in the README and the walkthrough notebook |
 | `v2.0.0` | Scripts moved to `automation/` with new names. Unused code, notebooks and images removed. Acknowledgements. The models and results do not change. |
+| `v2.1.0` | Demo dataset with the 10 relays of the article, made with SEM, and the script that makes it. The notebook runs with it by default. |
 
 The proof of concept notebooks and the first version of the training notebook are in `v1.2.0` and earlier.
 
 ## Related repositories
 
+- [SEM](https://github.com/alvarohc777/SEM): the Python tool that runs EMTP-ATP for each event. It makes the demo dataset.
 - [Tesis](https://github.com/alvarohc777/Tesis): the `utils-tesis` package (signal loading and `dataset_creator.clean_file`). Install it from PyPI: `pip install utils-tesis`.
 - [ATPDraw_installers](https://github.com/alvarohc777/ATPDraw_installers): installers for ATPDraw, used for the EMTP-ATP simulations.
 
