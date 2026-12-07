@@ -1,12 +1,14 @@
+"""Validation helpers: predictions per window, confusion matrices, metrics and detection speed."""
+
 import numpy as np
 import torch
 import pandas as pd
 
 # Plots
 import matplotlib.pyplot as plt
-import plotly.express as px
 
 from torchmetrics.functional.classification import binary_stat_scores
+from tqdm import tqdm
 
 # Set
 device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -123,27 +125,6 @@ def signal_exploration(event_idx, dataset, model, plot: bool = False):
     return df, conf_matrix
 
 
-def plot_confusion_matrix(metrics):
-    z = [[metrics["TP"], metrics["FN"]], [metrics["FP"], metrics["TN"]]]
-    fig = px.imshow(
-        z,
-        text_auto=True,
-        template="seaborn",
-        # labels=dict(x="Predicted Label", y="Real Label", color="Predictions"),
-        labels=dict(x="Predicted Label", y="Real Label"),
-        color_continuous_scale="gray",
-        x=["Positive", "Negative"],
-        y=["Positive", "Negative"],
-        width=400,
-        height=300,
-    )
-    fig.update_layout(
-        font=dict(family="Times New Roman", size=16),  # Set the font family and size
-        yaxis=dict(title="Real Label", tickangle=-90),
-    )
-    fig.show()
-
-
 def print_metrics(metrics):
     print(f"{'Total windows:':.<30}{metrics['TOTAL']:4}")
     print(f"{'True Positives:':.<30}{metrics['TP']:4}")
@@ -165,9 +146,6 @@ def print_metrics(metrics):
         print(f"{'Positive Predictive Value:':.<30}{metrics['PPV']*100:>6.1f}%")
     except KeyError:
         print(f"PPV divided by 0. No positive class predicted")
-
-
-from tqdm import tqdm
 
 
 def dataframe_creation(dataset, model):
@@ -213,46 +191,6 @@ def test_result_count(
 
     test_result_count_per_event = test_result_df["event_idx"].value_counts()
     return test_result_count_per_event.shape[0]
-
-
-def false_events_plots(false_events: pd.DataFrame, Title: str):
-    """_summary_
-
-    Parameters
-    ----------
-    false_events : pd.DataFrame
-        _description_
-    Title : str
-        _description_
-    """
-    # df and plots settings
-    pd.set_option("display.float_format", "{:.2%}".format)
-    pd.options.plotting.backend = "matplotlib"
-    pd.set_option("display.max_rows", 2000)
-
-    false_events_plot = false_events.groupby(["window idx"])["window idx"].count()
-
-    if len(false_events_plot) > 0:
-        print(Title.upper())
-        print(f"Total ")
-        print(false_events)
-        false_events.groupby(["event_idx"])["event_idx"].count().plot(kind="bar")
-        plt.title(f"{Title}s per Event")
-        plt.show()
-
-        false_events_plot.plot(kind="bar", edgecolor="black")
-        plt.title(f"{Title} per Window Index")
-        plt.show()
-
-        limits_range = (
-            range(6) if (false_events["Pred probability"].min() < 0.5) else range(5, 11)
-        )
-        print(f"LIMITS RANGE {limits_range}")
-        false_events["Pred probability"].value_counts(
-            bins=[i * 0.1 for i in limits_range], sort=False, normalize=True
-        ).plot(kind="bar")
-        plt.title(f"{Title} probability per time interval")
-        plt.show()
 
 
 def trip_percentage(df: pd.DataFrame, fs: int = (60 * 64)) -> pd.Series:

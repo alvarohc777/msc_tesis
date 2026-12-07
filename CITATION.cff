@@ -2,26 +2,32 @@ cff-version: 1.2.0
 message: "If you use this code, please cite the article below."
 title: "LSTM-based fault detector for smart city distribution networks (code)"
 type: software
-version: 1.2.0
+version: 2.0.0
 license: MIT
 repository-code: "https://github.com/alvarohc777/msc_tesis"
 authors:
   - family-names: Herrada
     given-names: Álvaro
+    affiliation: "Department of Electrical and Electronic Engineering, Universidad del Norte, Barranquilla, Colombia"
 preferred-citation:
   type: article
   title: "Fault Detection System for Smart City Distribution Networks: A Long Short-Term Memory-Based Approach"
   authors:
     - family-names: Herrada
       given-names: A.
+      affiliation: "Department of Electrical and Electronic Engineering, Universidad del Norte, Barranquilla, Colombia"
     - family-names: Orozco-Henao
       given-names: C.
+      affiliation: "School of Electrical, Electronics and Telecommunications Engineering, Universidad Industrial de Santander, Bucaramanga, Colombia"
     - family-names: Pulgarín Rivera
       given-names: Juan Diego
+      affiliation: "Department of Electrical and Electronic Engineering, Universidad del Norte, Barranquilla, Colombia; Faculty of Engineering, Universidad Distrital Francisco José de Caldas, Bogotá D.C., Colombia"
     - family-names: Mora-Flórez
       given-names: J.
+      affiliation: "Department of Electrical Engineering, Universidad Tecnológica de Pereira, Pereira, Colombia"
     - family-names: Marín-Quintero
       given-names: J.
+      affiliation: "Energy Department, Universidad de la Costa, Barranquilla, Colombia"
   journal: "Energies"
   volume: 18
   issue: 13

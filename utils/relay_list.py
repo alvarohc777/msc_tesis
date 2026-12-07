@@ -114,6 +114,3 @@ signals = [
     current_R18B,
     current_R18C,
 ]
-
-if __name__ == "__main__":
-    print(__name__)

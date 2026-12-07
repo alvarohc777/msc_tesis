@@ -1,6 +1,7 @@
+"""Model (FaultDetector), datasets (Form1Dataset, ExistingDataset) and training loop."""
+
 import torch
 import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader, random_split
 
 import os
 import numpy as np
@@ -209,6 +210,3 @@ def train(
             my_lr_scheduler.step()
     if return_loss == True:
         return loss_list
-
-
-from torchmetrics.functional.classification import binary_stat_scores

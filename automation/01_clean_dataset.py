@@ -1,21 +1,28 @@
 """Stage 1 (database generation): clean the simulated events.
 
 Read each simulated event (CSV exported from EMTP-ATP) in DATASET_DIR, keep the
-relay currents and the time, downsample by 8, remove the first 2 cycles, and
-write the clean event next to the original file (``clean_file`` from the
-``utils-tesis`` package).
+relay currents and the time, downsample by 8, and remove the first 2 cycles.
+``clean_file`` (``utils-tesis`` package) writes each clean event as a .parquet
+file to the folder ``<DATASET_DIR>_clean``, with the same subfolders.
 
-Usage:
-    python clean_dataset.py --dataset-dir D:/PaperLSTM/database/DB1_nueva_full/DB1
+Usage (from any folder):
+    python automation/01_clean_dataset.py --dataset-dir D:/PaperLSTM/database/DB1_nueva_full/DB1
 """
 
 import argparse
-
-from utils_tesis.dataset_creator import clean_file
-from utils.relay_list import signals
-from tqdm import tqdm
 import concurrent.futures
 import os
+import sys
+from pathlib import Path
+
+from tqdm import tqdm
+from utils_tesis.dataset_creator import clean_file
+
+# Repository root (the parent of automation/). It lets the script import utils/.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from utils.relay_list import signals  # noqa: E402
 
 signals.append("time")
 
@@ -24,10 +31,8 @@ def repeated_clean(file):
     clean_file(
         file,
         downsampling=8,
-        # keep_types=["time", "I"],
         keep_columns=signals,
         rmv_cycles_start=2,
-        # rmv_cycles_end=2,
         frequency=60,
     )
 
@@ -39,7 +44,6 @@ def safe_repeated_clean(file_path):
         print(f"Error processing {file_path}: {e}")
 
 
-# Requires tqdm, pyarrow and the latest version of utils-tesis.
 if __name__ == "__main__":
     cores = os.cpu_count() - 1
 
@@ -61,7 +65,6 @@ if __name__ == "__main__":
     csv_list = list(file_set)
 
     with concurrent.futures.ProcessPoolExecutor(max_workers=cores) as executor:
-        # Use tqdm to wrap the map for the progress bar
         list(
             tqdm(
                 executor.map(safe_repeated_clean, csv_list),
