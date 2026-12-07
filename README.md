@@ -18,6 +18,7 @@ The test system is a modified IEEE 34-node feeder (24.9 kV) with a microgrid and
 - [Install](#install)
 - [Reproduce the results](#reproduce-the-results)
 - [Dataset](#dataset)
+- [Model](#model)
 - [Parameters](#parameters)
 - [Known limitations](#known-limitations)
 - [Versions](#versions)
@@ -27,6 +28,13 @@ The test system is a modified IEEE 34-node feeder (24.9 kV) with a microgrid and
 ## Results
 
 The article reports 10 relays. The code trains and validates 18 relays (R1 to R18). The article uses 10 of them, with new numbers.
+Figure 5 of the article shows where the 10 relays (IEDs) are in the modified IEEE 34-node feeder. The figure uses the article numbers.
+
+<p align="center">
+  <img src="images/article/fig05_ieee34_network.png" alt="Modified IEEE 34-node test feeder with the 10 relays of the article, the microgrid and the DERs" width="700">
+  <br><em>Article, Figure 5: modified IEEE 34-node test feeder with smart network capabilities.</em>
+</p>
+
 The validation uses 3000 simulated events (1452 fault events and 1548 no-fault events). The evaluation is at the event level.
 
 | Relay in the article | Relay in this repository | TP | FN | FP | TN | Accuracy | Dependability (TPR) | Safety (TNR) |
@@ -49,9 +57,44 @@ Relays R7, R8, R9 and R14 to R18 of this repository are not in the article. Thei
 - R7, R8 and R9 give a false trip in all 1548 no-fault events (safety 0 %).
 - R15 to R18 have a dependability of 27 % to 59 %.
 
+### Figures of the results
+
+The article shows the indicators (accuracy, dependability and safety) and the detection speed of each relay in Figures 6 to 15. The relay labels are the article numbers. Use the table above to find the relay in this repository.
+
+`utils.data_exploration.trip_percentage` calculates the detection speed curves (detection probability against time).
+
+<details>
+<summary>Performance indicators, relays R1 to R10 (article, Figures 6 to 10)</summary>
+
+![Performance indicators for relays R1 and R2](images/article/fig06_indicators_r1_r2.png)
+![Performance indicators for relays R3 and R4](images/article/fig07_indicators_r3_r4.png)
+![Performance indicators for relays R5 and R6](images/article/fig08_indicators_r5_r6.png)
+![Performance indicators for relays R7 and R8](images/article/fig09_indicators_r7_r8.png)
+![Performance indicators for relays R9 and R10](images/article/fig10_indicators_r9_r10.png)
+
+</details>
+
+<details>
+<summary>Detection probability against detection time, relays R1 to R10 (article, Figures 11 to 15)</summary>
+
+![Detection probability vs. detection speed for relays R1 and R2](images/article/fig11_detection_speed_r1_r2.png)
+![Detection probability vs. detection speed for relays R3 and R4](images/article/fig12_detection_speed_r3_r4.png)
+![Detection probability vs. detection speed for relays R5 and R6](images/article/fig13_detection_speed_r5_r6.png)
+![Detection probability vs. detection speed for relays R7 and R8](images/article/fig14_detection_speed_r7_r8.png)
+![Detection probability vs. detection speed for relays R9 and R10](images/article/fig15_detection_speed_r9_r10.png)
+
+</details>
+
 ## How the code follows the article
 
-The article has three stages (article, Figure 3). The scripts do each stage for all 18 relays.
+The article has three stages: database generation, LSTM model training and validation.
+
+<p align="center">
+  <img src="images/article/fig03_methodology.png" alt="The three stages of the LSTM-based fault detector methodology" width="650">
+  <br><em>Article, Figure 3: LSTM-based fault detector methodology.</em>
+</p>
+
+The scripts do each stage for all 18 relays:
 
 ```mermaid
 ---
@@ -91,6 +134,7 @@ msc_tesis/
 ├── parquet_data/automation/R{n}_df.parquet         # Prediction for each validation window
 ├── parquet_data/automation/CM/                     # Confusion matrices per relay
 ├── images/                            # Figures used in the notebooks
+│   └── article/                       # Figures 1 to 15 of the article (CC BY 4.0)
 ├── proof_of_concept/                  # First tests on synthetic signals (before the article)
 ├── legacy/formulation_1_base.ipynb    # First version of the training notebook
 ├── batch_scripts/                     # Windows scripts to make the virtual environment
@@ -156,6 +200,22 @@ The folder name gives the label:
 The suffixes `_h`, `_m` and `_l` are the load levels high, mid and low (article, Table 2).
 A fault file name has the fault number, the bus, the fault resistance and the load level, for example `Fault03_B842_RF40.00001_L055.96.parquet`.
 
+## Model
+
+Each relay has its own model. The model reads one window of `N = 64` samples of the three phase currents. The LSTM cells process the samples in sequence. Only the output of the last cell goes to the linear layer and the sigmoid, which give the probability of a fault.
+
+<p align="center">
+  <img src="images/article/fig02_lstm_series.png" alt="One window of the relay current goes through N LSTM cells in series" width="650">
+  <br><em>Article, Figure 2: architecture of multiple LSTMs connected in series for fault detection.</em>
+</p>
+
+The training uses the binary cross entropy loss and the Adam optimizer (article, Figure 4). The code is `FaultDetector` and `train()` in `utils/training_functions.py`.
+
+<p align="center">
+  <img src="images/article/fig04_training_flowchart.png" alt="Training loop: LSTM, linear layer, sigmoid, loss function and optimizer" width="320">
+  <br><em>Article, Figure 4: training setup of the LSTM-based fault detector.</em>
+</p>
+
 ## Parameters
 
 | Parameter | Value | Where |
@@ -193,6 +253,7 @@ This repository uses semantic versioning (`vMAJOR.MINOR.PATCH`).
 | --- | --- |
 | `v1.0.0` | Code, models and results used for the article (January 2025) |
 | `v1.1.0` | Documentation and clean-up. The models and results do not change. |
+| `v1.2.0` | Figures of the article in the README and the walkthrough notebook |
 
 ## Related repositories
 
@@ -218,4 +279,6 @@ If you use this code, cite the article. GitHub shows the citation in "Cite this 
 
 ## License
 
-MIT. See `LICENSE`.
+The code is MIT. See `LICENSE`.
+
+The figures in `images/article/` come from the article above. The article is open access under the [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license, © 2025 the authors, licensee MDPI. The figures are unchanged (cropped from the PDF).
