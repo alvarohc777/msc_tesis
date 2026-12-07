@@ -14,7 +14,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 
 # Model Creation
 class FaultDetector(nn.Module):
-    """Information about FaultDetector"""
+    """LSTM fault detector: LSTM block, linear layer and sigmoid (article, Figure 4)."""
 
     def __init__(self, n_signals, hidden_dim, tagset_size):
         super(FaultDetector, self).__init__()
@@ -31,7 +31,10 @@ class FaultDetector(nn.Module):
 
 
 class Form1Dataset(torch.utils.data.Dataset):
-    """Some information about Form1Dataset"""
+    """Moving windows of N samples from one .parquet file per event.
+
+    Label 1 (fault) for files in F_T* folders, 0 (no fault) for L_T* folders.
+    """
 
     def __init__(
         self,
@@ -56,7 +59,7 @@ class Form1Dataset(torch.utils.data.Dataset):
 
         self.max_window_idx = self.N - 1
         self.windows_event = dc.calculate_windows(_signal, self.N)
-        # Reducir dataset size
+        # Reduce the dataset size
         self.reduce_dataset()
 
     def calculate_time_array(self, time_info: dict) -> np.ndarray:
@@ -85,12 +88,12 @@ class Form1Dataset(torch.utils.data.Dataset):
         return signals, labels
 
     def reduce_dataset(self):
-        # reducir el tamaño de dataset, menos eventos
+        # Reduce the dataset size: fewer events
         if self.events_size < len(self.parquets):
             self.parquets = random.sample(self.parquets, self.events_size)
             self.dataset_size = len(self) * self.windows_event
 
-        # reducir la cantidad de muestras (ventanas) según se necesite
+        # Reduce the number of samples (windows) if necessary
         if self.dataset_size < len(self):
             self.parquets = random.sample(
                 self.parquets, int(self.dataset_size / self.N)

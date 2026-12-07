@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the article below."
+title: "LSTM-based fault detector for smart city distribution networks (code)"
+type: software
+version: 1.1.0
+license: MIT
+repository-code: "https://github.com/alvarohc777/msc_tesis"
+authors:
+  - family-names: Herrada
+    given-names: Álvaro
+preferred-citation:
+  type: article
+  title: "Fault Detection System for Smart City Distribution Networks: A Long Short-Term Memory-Based Approach"
+  authors:
+    - family-names: Herrada
+      given-names: A.
+    - family-names: Orozco-Henao
+      given-names: C.
+    - family-names: Pulgarín Rivera
+      given-names: Juan Diego
+    - family-names: Mora-Flórez
+      given-names: J.
+    - family-names: Marín-Quintero
+      given-names: J.
+  journal: "Energies"
+  volume: 18
+  issue: 13
+  start: 3453
+  year: 2025
+  doi: "10.3390/en18133453"

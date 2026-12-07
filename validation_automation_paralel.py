@@ -1,3 +1,15 @@
+"""Stage 3 (validation): run the 18 trained models on the validation events.
+
+Load the list of validation events (``datasets/dataset_validation.pkl``, the same
+events for all relays), predict each window with the model of each relay, and save
+one row per window to ``parquet_data/automation/R{n}_df.parquet``.
+Then run ``CM_automation.py`` to get the confusion matrices.
+
+Usage:
+    python validation_automation_paralel.py [--dataset-dir FOLDER]
+"""
+
+import argparse
 import pickle
 import utils.training_functions as tf
 import utils.data_exploration as de
@@ -34,7 +46,7 @@ with open("./datasets/dataset_validation.pkl", "rb") as f:
 def relay_validation(
     i: int, dataset_params=dataset_params, model=model, signals=signals
 ):
-    print(f"ejecutando relé R{i+1}")
+    print(f"Running relay R{i+1}")
     relay_number = i + 1
     model.load_state_dict(torch.load(f"./models/automation/R{i+1}_currents.pth"))
     signal_names = signals[(relay_number - 1) * 3 : (relay_number - 1) * 3 + 3]
@@ -53,9 +65,17 @@ def relay_validation(
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--dataset-dir",
+        default=None,
+        help="Folder with the clean events. Default: the folder saved in the .pkl file.",
+    )
+    args = parser.parse_args()
+    if args.dataset_dir:
+        dataset_params["dataset_dir"] = args.dataset_dir
 
     cores = os.cpu_count() - 1
-    # for i in tqdm(range(18)):
     with concurrent.futures.ProcessPoolExecutor(max_workers=cores) as executor:
         # Use tqdm to wrap the map for the progress bar
         list(

@@ -1,4 +1,12 @@
+# Virtual environments
 /env/
+/.venv/
+
+# Python cache
 __pycache__/
 *.pyc
-# *.pth
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model weights are committed on purpose (models/automation/*.pth).

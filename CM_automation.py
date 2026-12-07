@@ -1,3 +1,13 @@
+"""Stage 3 (validation): make one confusion matrix for each relay.
+
+Read ``parquet_data/automation/R{n}_df.parquet`` (one row per window) and count
+TP, FP, TN and FN for each event. Save the result to
+``parquet_data/automation/CM/R{n}_CM_df.parquet`` and ``R{n}_CM.npy``.
+
+Usage:
+    python CM_automation.py
+"""
+
 import concurrent.futures
 from tqdm import tqdm
 import pandas as pd
